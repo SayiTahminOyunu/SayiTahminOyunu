@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sayı Tahmin Ligi</title>
+    <style>
+        :root { --primary: #6366f1; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #fbbf24; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; overflow-x: hidden; }
+        nav { display: flex; justify-content: flex-end; padding: 1rem 2rem; background: rgba(30, 41, 59, 0.9); position: sticky; top: 0; z-index: 100; min-height: 50px; }
+        .nav-btn { background: var(--primary); color: white; border: none; padding: 0.6rem 1.2rem; margin-left: 0.5rem; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .nav-btn.secondary { background: transparent; border: 1px solid var(--primary); }
+        .user-info { margin-right: auto; align-self: center; font-weight: bold; color: var(--accent); }
+        .hero { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; padding: 20px; }
+        .leaderboard-card { background: var(--card); width: 100%; max-width: 500px; border-radius: 15px; padding: 2rem; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th { border-bottom: 2px solid #334155; padding: 10px; color: #94a3b8; }
+        td { padding: 12px; border-bottom: 1px solid #334155; }
+        .join-btn { background: var(--accent); color: #000; font-size: 1.2rem; font-weight: 800; padding: 1rem 2rem; border: none; border-radius: 50px; cursor: pointer; margin-top: 2rem; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal.active { display: flex; }
+        .modal-content { background: var(--card); padding: 2rem; border-radius: 15px; width: 300px; position: relative; }
+        input { width: 100%; padding: 0.8rem; margin: 0.5rem 0; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: white; box-sizing: border-box; }
+        #gameArea { display: none; }
+        .msg { margin: 15px 0; font-weight: bold; color: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div id="userGreeting" class="user-info"></div>
+        <button class="nav-btn secondary" id="loginNav" onclick="toggleModal(true)">Giriş Yap / Kayıt Ol</button>
+        <button class="nav-btn" id="logoutBtn" style="display:none; background:#ef4444" onclick="logout()">Çıkış Yap</button>
+    </nav>
+
+    <div class="hero">
+        <div id="mainView" class="leaderboard-card">
+            <h2>🏆 Liderlik Tablosu</h2>
+            <table>
+                <thead><tr><th>Sıra</th><th>Oyuncu</th><th>Skor</th></tr></thead>
+                <tbody id="leaderList"></tbody>
+            </table>
+            <button class="join-btn" onclick="handleJoin()">LİDERLİK TABLOSUNA KATIL</button>
+        </div>
+
+        <div id="gameArea" class="leaderboard-card">
+            <h2>🎯 Sayı Tahmin</h2>
+            <div id="gameMsg" class="msg">1-100 arası bir sayı tuttum!</div>
+            <input type="number" id="guessInput" placeholder="Tahminin?">
+            <button class="nav-btn" style="width:100%; margin-top:10px" onclick="checkGuess()">Tahmin Et</button>
+            <button onclick="showMenu()" style="background:none; border:none; color:#94a3b8; margin-top:15px; cursor:pointer">← Geri Dön</button>
+        </div>
+    </div>
+
+    <div id="authModal" class="modal">
+        <div class="modal-content">
+            <h3>Giriş / Kayıt</h3>
+            <input type="text" id="username" placeholder="Kullanıcı Adı">
+            <input type="password" id="password" placeholder="Şifre">
+            <button class="nav-btn" style="width:100%" onclick="processAuth()">Devam Et</button>
+            <button onclick="toggleModal(false)" style="background:none; border:none; color:white; margin-top:10px; cursor:pointer">İptal</button>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = localStorage.getItem('activeUser') || null;
+        let secretNum = 0;
+        let count = 0;
+
+        function updateUI() {
+            if(currentUser) {
+                document.getElementById('userGreeting').innerText = "👤 " + currentUser;
+                document.getElementById('loginNav').style.display = 'none';
+                document.getElementById('logoutBtn').style.display = 'block';
+            }
+            refreshTable();
+        }
+
+        function toggleModal(show) {
+            document.getElementById('authModal').classList.toggle('active', show);
+        }
+
+        function processAuth() {
+            const u = document.getElementById('username').value.trim();
+            const p = document.getElementById('password').value.trim();
+            if(!u || !p) return alert("Alanları doldurun!");
+
+            let db = JSON.parse(localStorage.getItem('gameDB') || '{}');
+            if(db[u] && db[u].pass !== p) return alert("Hatalı şifre!");
+            
+            if(!db[u]) db[u] = { pass: p, best: 999 };
+            localStorage.setItem('gameDB', JSON.stringify(db));
+            localStorage.setItem('activeUser', u);
+            currentUser = u;
+            updateUI();
+            toggleModal(false);
+        }
+
+        function logout() {
+            localStorage.removeItem('activeUser');
+            location.reload();
+        }
+
+        function handleJoin() {
+            if(!currentUser) toggleModal(true);
+            else {
+                document.getElementById('mainView').style.display = 'none';
+                document.getElementById('gameArea').style.display = 'block';
+                secretNum = Math.floor(Math.random() * 100) + 1;
+                count = 0;
+            }
+        }
+
+        function checkGuess() {
+            const g = parseInt(document.getElementById('guessInput').value);
+            if(!g) return;
+            count++;
+            const m = document.getElementById('gameMsg');
+            if(g === secretNum) {
+                m.innerText = "TEBRİKLER! " + count + " denemede bildin.";
+                let db = JSON.parse(localStorage.getItem('gameDB'));
+                if(count < db[currentUser].best) {
+                    db[currentUser].best = count;
+                    localStorage.setItem('gameDB', JSON.stringify(db));
+                }
+                setTimeout(showMenu, 2000);
+            } else {
+                m.innerText = g < secretNum ? "Daha YÜKSEK! 📈" : "Daha DÜŞÜK! 📉";
+            }
+            document.getElementById('guessInput').value = "";
+        }
+
+        function showMenu() {
+            document.getElementById('mainView').style.display = 'block';
+            document.getElementById('gameArea').style.display = 'none';
+            refreshTable();
+        }
+
+        function refreshTable() {
+            let db = JSON.parse(localStorage.getItem('gameDB') || '{}');
+            let scores = Object.keys(db).map(k => ({n: k, s: db[k].best})).filter(x => x.s < 999).sort((a,b)
